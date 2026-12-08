@@ -9,7 +9,10 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.ryuhosoy.worldtv"
+      "bundleIdentifier": "com.ryuhosoy.worldtv",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.ryuhosoy.worldtv",
@@ -46,6 +49,16 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#0B1020"
+    "backgroundColor": "#0B1020",
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "7d5781df-32e7-48dc-8707-d25e2683847e"
+      }
+    }
   }
 }
