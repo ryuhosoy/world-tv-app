@@ -7,12 +7,12 @@ import {
   useSimultaneousGestures,
 } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Image as SvgImage, Path, Rect } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { palette } from '@/constants/palette';
 import { countryBySlug, map } from '@/data';
-import { flagOf } from '@/data/flags';
+import { iso2Of } from '@/data/flags';
 
 type ViewBox = { x: number; y: number; w: number; h: number };
 
@@ -178,31 +178,20 @@ export function WorldMapSvg({ selected, onSelect }: Props) {
               <Rect x={-map.width} y={-map.height} width={map.width * 3} height={map.height * 3} fill={palette.ocean} />
               <Countries selected={selected} onSelect={onSelect} strokeWidth={strokeWidth} />
               {labels.map(({ country, shape }) => {
-                const active = country.slug === selected;
-                const label = `${flagOf(country.slug)} ${country.nameJa}`;
-                const x = shape!.cx;
-                const y = shape!.cy + fontSize * 0.35;
-                const shadow = fontSize * 0.06;
+                const iso = iso2Of(country.slug);
+                if (!iso) return null;
+                const flagW = fontSize * 1.7;
+                const flagH = fontSize * 1.15;
                 return (
                   <G key={country.slug} onPress={() => onSelect(country.slug)}>
-                    <SvgText
-                      x={x + shadow}
-                      y={y + shadow}
-                      fontSize={fontSize}
-                      fontWeight="700"
-                      fill="rgba(0,0,0,0.45)"
-                      textAnchor="middle">
-                      {label}
-                    </SvgText>
-                    <SvgText
-                      x={x}
-                      y={y}
-                      fontSize={fontSize}
-                      fontWeight="700"
-                      fill={active ? '#FFE082' : '#FFFFFF'}
-                      textAnchor="middle">
-                      {label}
-                    </SvgText>
+                    <SvgImage
+                      x={shape!.cx - flagW / 2}
+                      y={shape!.cy - flagH / 2}
+                      width={flagW}
+                      height={flagH}
+                      href={{ uri: `https://flagcdn.com/w80/${iso.toLowerCase()}.png` }}
+                      preserveAspectRatio="xMidYMid meet"
+                    />
                   </G>
                 );
               })}

@@ -2,6 +2,7 @@ import Mapbox, {
   Atmosphere,
   Camera,
   FillLayer,
+  Images,
   LineLayer,
   MapView,
   ShapeSource,
@@ -14,7 +15,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { palette } from '@/constants/palette';
 import { countries, countryBySlug, map } from '@/data';
-import { flagOf, iso2Of, slugFromIso2 } from '@/data/flags';
+import { iso2Of, slugFromIso2 } from '@/data/flags';
 
 type Props = {
   selected?: string | null;
@@ -55,6 +56,14 @@ export function WorldMapMapbox({ selected, onSelect }: Props) {
     [],
   );
 
+  const flagImages = useMemo(() => {
+    const images: Record<string, { uri: string }> = {};
+    for (const iso of isoCodes) {
+      images[iso] = { uri: `https://flagcdn.com/w80/${iso.toLowerCase()}.png` };
+    }
+    return images;
+  }, [isoCodes]);
+
   const selectedIso = selected ? iso2Of(selected) : null;
 
   const labelCollection = useMemo(() => {
@@ -73,7 +82,6 @@ export function WorldMapMapbox({ selected, onSelect }: Props) {
             properties: {
               slug: c.slug,
               iso,
-              label: `${flagOf(c.slug)} ${c.nameJa}`,
             },
             geometry: { type: 'Point' as const, coordinates: [lon, lat] },
           },
@@ -188,39 +196,57 @@ export function WorldMapMapbox({ selected, onSelect }: Props) {
           />
         </VectorSource>
 
+        {/* Hide Mapbox built-in place/country names — only our channel-country flags remain */}
+        {(
+          [
+            'country-label',
+            'state-label',
+            'settlement-major-label',
+            'settlement-minor-label',
+            'settlement-subdivision-label',
+            'airport-label',
+            'poi-label',
+            'road-label',
+            'water-point-label',
+            'water-line-label',
+            'natural-point-label',
+            'natural-line-label',
+            'waterway-label',
+          ] as const
+        ).map((id) => (
+          <SymbolLayer key={id} id={id} existing style={{ visibility: 'none' }} />
+        ))}
+
+        <Images images={flagImages} />
+
         <ShapeSource
-          id="country-labels"
+          id="country-flags"
           shape={labelCollection}
-          hitbox={{ width: 44, height: 44 }}
+          hitbox={{ width: 48, height: 48 }}
           onPress={(e) => {
             const slug = e.features?.[0]?.properties?.slug as string | undefined;
             if (slug && countryBySlug.has(slug)) onSelect(slug);
           }}>
           <SymbolLayer
-            id="country-label-symbols"
+            id="country-flag-symbols"
             style={{
-              textField: ['get', 'label'],
-              textSize: [
+              iconImage: ['get', 'iso'],
+              iconSize: [
                 'interpolate',
                 ['linear'],
                 ['zoom'],
-                1.4,
-                0,
+                1.1,
+                0.32,
                 2.2,
-                11,
+                0.5,
                 4,
-                15,
+                0.7,
                 6,
-                18,
+                0.9,
               ],
-              textColor: '#FFFFFF',
-              textHaloColor: palette.bg,
-              textHaloWidth: 1.4,
-              textAllowOverlap: false,
-              textIgnorePlacement: false,
-              textOptional: true,
-              textAnchor: 'center',
-              textOffset: [0, 0.2],
+              iconAllowOverlap: false,
+              iconIgnorePlacement: false,
+              iconAnchor: 'center',
             }}
           />
         </ShapeSource>
