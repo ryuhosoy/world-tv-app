@@ -13,6 +13,19 @@ const ISO2: Record<string, string> = {
   algeria: 'DZ', albania: 'AL',
 };
 
+const SLUG_BY_ISO2 = Object.fromEntries(
+  Object.entries(ISO2).map(([slug, iso]) => [iso, slug]),
+) as Record<string, string>;
+
+export function iso2Of(slug: string) {
+  return ISO2[slug] ?? null;
+}
+
+export function slugFromIso2(iso: string | null | undefined) {
+  if (!iso) return null;
+  return SLUG_BY_ISO2[iso.toUpperCase()] ?? null;
+}
+
 export function flagOf(slug: string) {
   const code = ISO2[slug];
   if (!code) return '🌐';
