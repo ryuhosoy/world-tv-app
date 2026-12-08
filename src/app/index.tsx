@@ -76,7 +76,7 @@ export default function MapScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
-  mapWrap: { height: '48%', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
+  mapWrap: { height: '68%', borderBottomWidth: StyleSheet.hairlineWidth, borderColor: palette.border },
   mapHint: {
     position: 'absolute',
     left: 8,

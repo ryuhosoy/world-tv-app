@@ -7,16 +7,21 @@ import {
   useSimultaneousGestures,
 } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
-import Svg, { Circle, G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { palette } from '@/constants/palette';
 import { countryBySlug, map } from '@/data';
+import { flagOf } from '@/data/flags';
 
 type ViewBox = { x: number; y: number; w: number; h: number };
 
 const MAX_ZOOM = 12;
-const MARKER_PX = 9;
+const BORDER_PX = 0.9;
+/** Label size on screen (px) grows as the map is zoomed in. */
+function labelScreenPx(zoom: number) {
+  return Math.min(22, Math.max(8, 7 + 4.2 * Math.log2(Math.max(1, zoom))));
+}
 
 type Props = {
   selected?: string | null;
@@ -56,9 +61,11 @@ function clampViewBox(vb: ViewBox, width: number, height: number): ViewBox {
 const Countries = memo(function Countries({
   selected,
   onSelect,
+  strokeWidth,
 }: {
   selected?: string | null;
   onSelect: (slug: string) => void;
+  strokeWidth: number;
 }) {
   return (
     <G>
@@ -70,8 +77,8 @@ const Countries = memo(function Countries({
             key={`${c.slug}-${i}`}
             d={c.d}
             fill={fill}
-            stroke={palette.ocean}
-            strokeWidth={0.4}
+            stroke={palette.border}
+            strokeWidth={strokeWidth}
             onPress={has ? () => onSelect(c.slug) : undefined}
           />
         );
@@ -149,7 +156,7 @@ export function WorldMap({ selected, onSelect }: Props) {
     transform: [{ translateX: tx.get() }, { translateY: ty.get() }, { scale: scale.get() }],
   }));
 
-  const markers = useMemo(() => {
+  const labels = useMemo(() => {
     const byCountry = new Map(map.countries.map((c) => [c.slug, c]));
     return [...countryBySlug.values()]
       .map((c) => ({ country: c, shape: byCountry.get(c.slug) }))
@@ -157,7 +164,10 @@ export function WorldMap({ selected, onSelect }: Props) {
   }, []);
 
   const unit = vb && size ? vb.w / size.width : 1;
-  const r = MARKER_PX * unit;
+  const cover = size ? zoomBounds(size.width, size.height).cover : 1;
+  const zoom = vb ? cover / vb.w : 1;
+  const fontSize = labelScreenPx(zoom) * unit;
+  const strokeWidth = BORDER_PX * unit;
 
   return (
     <View style={styles.container} onLayout={onLayout}>
@@ -166,30 +176,36 @@ export function WorldMap({ selected, onSelect }: Props) {
           <Animated.View style={[styles.layer, { transformOrigin: 'top left' }, animatedStyle]}>
             <Svg width={size.width} height={size.height} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}>
               <Rect x={-map.width} y={-map.height} width={map.width * 3} height={map.height * 3} fill={palette.ocean} />
-              <Countries selected={selected} onSelect={onSelect} />
-              {markers.map(({ country, shape }) => (
-                <G key={country.slug} onPress={() => onSelect(country.slug)}>
-                  {/* larger transparent hit area for small countries */}
-                  <Circle cx={shape!.cx} cy={shape!.cy} r={r * 1.8} fill="transparent" />
-                  <Circle
-                    cx={shape!.cx}
-                    cy={shape!.cy}
-                    r={r}
-                    fill={country.slug === selected ? palette.text : palette.live}
-                    stroke={palette.bg}
-                    strokeWidth={1.2 * unit}
-                  />
-                  <SvgText
-                    x={shape!.cx}
-                    y={shape!.cy + r * 0.38}
-                    fontSize={r * (country.count >= 100 ? 0.85 : 1.05)}
-                    fontWeight="700"
-                    fill={country.slug === selected ? palette.bg : '#fff'}
-                    textAnchor="middle">
-                    {country.count}
-                  </SvgText>
-                </G>
-              ))}
+              <Countries selected={selected} onSelect={onSelect} strokeWidth={strokeWidth} />
+              {labels.map(({ country, shape }) => {
+                const active = country.slug === selected;
+                const label = `${flagOf(country.slug)} ${country.nameJa}`;
+                const x = shape!.cx;
+                const y = shape!.cy + fontSize * 0.35;
+                const shadow = fontSize * 0.06;
+                return (
+                  <G key={country.slug} onPress={() => onSelect(country.slug)}>
+                    <SvgText
+                      x={x + shadow}
+                      y={y + shadow}
+                      fontSize={fontSize}
+                      fontWeight="700"
+                      fill="rgba(0,0,0,0.45)"
+                      textAnchor="middle">
+                      {label}
+                    </SvgText>
+                    <SvgText
+                      x={x}
+                      y={y}
+                      fontSize={fontSize}
+                      fontWeight="700"
+                      fill={active ? '#FFE082' : '#FFFFFF'}
+                      textAnchor="middle">
+                      {label}
+                    </SvgText>
+                  </G>
+                );
+              })}
             </Svg>
           </Animated.View>
         </GestureDetector>

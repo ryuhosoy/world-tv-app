@@ -30,7 +30,7 @@ export default function RootLayout() {
       <ThemeProvider value={theme}>
         <StatusBar style="light" />
         <Stack screenOptions={{ headerTintColor: palette.text, headerBackButtonDisplayMode: 'minimal' }}>
-          <Stack.Screen name="index" options={{ title: 'ワールドTV' }} />
+          <Stack.Screen name="index" options={{ title: '' }} />
           <Stack.Screen name="country/[country]" options={{ title: '' }} />
           <Stack.Screen name="watch/[country]/[channel]" options={{ title: '' }} />
         </Stack>
