@@ -2,13 +2,14 @@ import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useMemo, useState } from 'react';
-import { FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TvPlayer } from '@/components/tv-player';
 import { palette } from '@/constants/palette';
-import { channelsOf, countryBySlug, findChannel, genreJa, thumbUrl, youtubeUrl } from '@/data';
+import { countryBySlug, genreJa, thumbUrl, youtubeUrl } from '@/data';
 import { flagOf } from '@/data/flags';
+import { useChannel, useChannelsByCountry } from '@/hooks/use-channels';
 
 function param(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -20,10 +21,22 @@ export default function WatchScreen() {
   const channel = param(params.channel) ?? '';
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
-  const ch = findChannel(country, channel);
+  const { channel: ch, loading: loadingChannel } = useChannel(country || undefined, channel || undefined);
+  const { channels: countryChannels, loading: loadingList } = useChannelsByCountry(country || undefined);
   const info = countryBySlug.get(country);
   const [reloadKey, setReloadKey] = useState(0);
-  const others = useMemo(() => channelsOf(country).filter((c) => c.slug !== channel), [country, channel]);
+  const others = useMemo(
+    () => countryChannels.filter((c) => c.slug !== channel),
+    [countryChannels, channel],
+  );
+
+  if (loadingChannel) {
+    return (
+      <View style={styles.center}>
+        <ActivityIndicator color={palette.accent} />
+      </View>
+    );
+  }
 
   if (!ch || !info) {
     return (
@@ -37,7 +50,7 @@ export default function WatchScreen() {
     <View style={styles.screen}>
       <Stack.Screen options={{ title: ch.name }} />
       <FlatList
-        data={others}
+        data={loadingList ? [] : others}
         keyExtractor={(c) => c.slug}
         contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: insets.bottom + 16 }}
         ListHeaderComponent={
@@ -56,7 +69,9 @@ export default function WatchScreen() {
               <Text style={styles.note}>
                 再生できない場合は配信が一時停止中・地域制限、またはライブ動画IDの更新が必要な可能性があります。
               </Text>
-              {others.length > 0 && <Text style={styles.section}>{info.nameJa}の他のチャンネル</Text>}
+              {!loadingList && others.length > 0 && (
+                <Text style={styles.section}>{info.nameJa}の他のチャンネル</Text>
+              )}
             </View>
           </View>
         }

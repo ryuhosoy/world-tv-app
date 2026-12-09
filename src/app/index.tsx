@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Keyboard,
   LayoutChangeEvent,
@@ -19,8 +20,9 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { WorldMap } from '@/components/world-map';
 import { palette } from '@/constants/palette';
-import { Channel, channels, channelsOf, countries, countryBySlug, genreJa, thumbUrl } from '@/data';
+import { Channel, channels, countries, countryBySlug, genreJa, thumbUrl } from '@/data';
 import { flagOf } from '@/data/flags';
+import { useChannelsByCountry } from '@/hooks/use-channels';
 
 const DEFAULT_PANEL_RATIO = 0.46;
 const MIN_PANEL_RATIO = 0.22;
@@ -102,7 +104,7 @@ export default function MapScreen() {
   }));
 
   const info = selected ? countryBySlug.get(selected) : undefined;
-  const allChannels = useMemo(() => (selected ? channelsOf(selected) : []), [selected]);
+  const { channels: allChannels, loading: channelsLoading } = useChannelsByCountry(selected ?? undefined);
   const genres = useMemo(() => {
     const counts = new Map<string, number>();
     for (const c of allChannels) counts.set(c.genre, (counts.get(c.genre) ?? 0) + 1);
@@ -204,69 +206,80 @@ export default function MapScreen() {
                     {flagOf(selected)} {info.nameJa}
                   </Text>
                   <Text style={styles.panelSub}>
-                    {info.nameEn} ・ {allChannels.length}チャンネル
+                    {info.nameEn} ・ {channelsLoading ? '…' : `${allChannels.length}チャンネル`}
                   </Text>
                 </View>
               </Animated.View>
             </GestureDetector>
 
-            {genres.length > 1 ? (
-              <View style={styles.chipsBar}>
-                <ScrollView
-                  horizontal
-                  showsHorizontalScrollIndicator={false}
-                  contentContainerStyle={styles.chips}>
-                  <Chip
-                    label={`すべて ${allChannels.length}`}
-                    active={!genre}
-                    onPress={() => setGenre(null)}
-                  />
-                  {genres.map(([g, n]) => (
-                    <Chip
-                      key={g}
-                      label={`${genreJa(g)} ${n}`}
-                      active={genre === g}
-                      onPress={() => setGenre(g)}
-                    />
-                  ))}
-                </ScrollView>
+            {channelsLoading ? (
+              <View style={styles.panelLoading}>
+                <ActivityIndicator color={palette.accent} />
               </View>
-            ) : null}
+            ) : (
+              <>
+                {genres.length > 1 ? (
+                  <View style={styles.chipsBar}>
+                    <ScrollView
+                      horizontal
+                      showsHorizontalScrollIndicator={false}
+                      contentContainerStyle={styles.chips}>
+                      <Chip
+                        label={`すべて ${allChannels.length}`}
+                        active={!genre}
+                        onPress={() => setGenre(null)}
+                      />
+                      {genres.map(([g, n]) => (
+                        <Chip
+                          key={g}
+                          label={`${genreJa(g)} ${n}`}
+                          active={genre === g}
+                          onPress={() => setGenre(g)}
+                        />
+                      ))}
+                    </ScrollView>
+                  </View>
+                ) : null}
 
-            <FlatList
-              data={channelList}
-              keyExtractor={(c) => c.slug}
-              style={styles.channelList}
-              contentContainerStyle={{
-                paddingBottom: Math.max(insets.bottom, 8) + 8,
-              }}
-              renderItem={({ item }) => (
-                <Pressable
-                  onPress={() => openChannel(item)}
-                  style={({ pressed }) => [styles.channelRow, pressed && { opacity: 0.6 }]}>
-                  <View style={styles.thumbWrap}>
-                    <Image
-                      source={{ uri: thumbUrl(item) }}
-                      style={styles.thumb}
-                      contentFit="cover"
-                      transition={150}
-                    />
-                    <View style={styles.liveTag}>
-                      <Text style={styles.liveText}>LIVE</Text>
-                    </View>
-                  </View>
-                  <View style={{ flex: 1, gap: 4 }}>
-                    <Text style={styles.channelName} numberOfLines={2}>
-                      {item.name}
-                    </Text>
-                    <Text style={styles.channelMeta} numberOfLines={1}>
-                      {genreJa(item.genre)}
-                      {item.lang ? ` ・ ${item.lang}` : ''}
-                    </Text>
-                  </View>
-                </Pressable>
-              )}
-            />
+                <FlatList
+                  data={channelList}
+                  keyExtractor={(c) => c.slug}
+                  style={styles.channelList}
+                  contentContainerStyle={{
+                    paddingBottom: Math.max(insets.bottom, 8) + 8,
+                  }}
+                  ListEmptyComponent={
+                    <Text style={styles.panelEmpty}>チャンネルがありません</Text>
+                  }
+                  renderItem={({ item }) => (
+                    <Pressable
+                      onPress={() => openChannel(item)}
+                      style={({ pressed }) => [styles.channelRow, pressed && { opacity: 0.6 }]}>
+                      <View style={styles.thumbWrap}>
+                        <Image
+                          source={{ uri: thumbUrl(item) }}
+                          style={styles.thumb}
+                          contentFit="cover"
+                          transition={150}
+                        />
+                        <View style={styles.liveTag}>
+                          <Text style={styles.liveText}>LIVE</Text>
+                        </View>
+                      </View>
+                      <View style={{ flex: 1, gap: 4 }}>
+                        <Text style={styles.channelName} numberOfLines={2}>
+                          {item.name}
+                        </Text>
+                        <Text style={styles.channelMeta} numberOfLines={1}>
+                          {genreJa(item.genre)}
+                          {item.lang ? ` ・ ${item.lang}` : ''}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  )}
+                />
+              </>
+            )}
           </Animated.View>
         ) : null}
       </View>
@@ -370,6 +383,8 @@ const styles = StyleSheet.create({
   },
   panelTitle: { color: palette.text, fontSize: 18, fontWeight: '700' },
   panelSub: { color: palette.textDim, fontSize: 12 },
+  panelLoading: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 24 },
+  panelEmpty: { color: palette.textDim, textAlign: 'center', paddingVertical: 24 },
   chipsBar: { flexGrow: 0, flexShrink: 0 },
   chips: { gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
   chip: {

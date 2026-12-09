@@ -42,16 +42,43 @@ npx expo start --web
 - `src/app/watch/[country]/[channel].tsx` — 再生画面（YouTube embed）
 - `src/components/world-map.tsx` — Mapbox globe（ネイティブ）
 - `src/components/world-map.web.tsx` — SVG 地図（Web）
-- `src/data/channels.json` — チャンネルデータ（`yt` = YouTube 動画 ID）
+- `src/data/channels.json` — シード用のローカルチャンネルデータ（フォールバックにも使用）
 - `src/data/world-map.json` — 国ラベル位置用（SVG 由来の重心）
+- `supabase/schema.sql` — Supabase の `channels` テーブル定義
 
-再生は YouTube embed（WebView 内の iframe + Referer 付き）で行います。実行時に外部カタログサイトへ依存しません。
-ライブ配信の動画 ID は変わることがあるため、再生できない場合は `channels.json` の更新が必要です。
+再生は YouTube embed（WebView 内の iframe + Referer 付き）で行います。
+チャンネルの `yt`（動画 ID）は **Supabase の `channels` テーブルから国別に取得**します（未設定時はローカル JSON にフォールバック）。
+
+## Supabase セットアップ
+
+1. [Supabase Dashboard](https://supabase.com/dashboard) でプロジェクトを開く
+2. **SQL Editor** で `supabase/schema.sql` を実行
+3. **Project Settings → API** から URL と Publishable（または anon）key を `.env` に入れる
+
+```bash
+EXPO_PUBLIC_SUPABASE_URL=https://xxxx.supabase.co
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=eyJ...
+```
+
+4. シード用に **service_role** key も `.env` に入れる（アプリには入れない）
+
+```bash
+SUPABASE_SERVICE_ROLE_KEY=eyJ...
+```
+
+5. チャンネルデータを投入
+
+```bash
+npm run seed-channels
+```
+
+6. 開発サーバーを再起動（`npx expo start`）して env を読み直す
 
 ## チャンネルデータの更新
 
+ローカル JSON を更新したあと、再シードします。
+
 ```bash
 npm run update-channels
+npm run seed-channels
 ```
-
-※ 更新スクリプトはカタログ同期用に外部サイトを参照します。アプリ本体の再生には使われません。

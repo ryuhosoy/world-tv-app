@@ -2,19 +2,25 @@ import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { palette } from '@/constants/palette';
-import { channelsOf, countryBySlug, genreJa, thumbUrl } from '@/data';
+import { countryBySlug, genreJa, thumbUrl } from '@/data';
 import { flagOf } from '@/data/flags';
+import { useChannelsByCountry } from '@/hooks/use-channels';
+
+function param(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 export default function CountryScreen() {
-  const { country } = useLocalSearchParams<{ country: string }>();
+  const params = useLocalSearchParams<{ country: string }>();
+  const country = param(params.country) ?? '';
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const info = countryBySlug.get(country);
-  const all = useMemo(() => channelsOf(country), [country]);
+  const { channels: all, loading, error } = useChannelsByCountry(country || undefined);
   const [genre, setGenre] = useState<string | null>(null);
 
   const genres = useMemo(() => {
@@ -36,52 +42,61 @@ export default function CountryScreen() {
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ title: `${flagOf(country)} ${info.nameJa}` }} />
-      <FlatList
-        data={list}
-        keyExtractor={(c) => c.slug}
-        contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: insets.bottom + 16 }}
-        ListHeaderComponent={
-          genres.length > 1 ? (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chips}>
-              <Chip label={`すべて ${all.length}`} active={!genre} onPress={() => setGenre(null)} />
-              {genres.map(([g, n]) => (
-                <Chip key={g} label={`${genreJa(g)} ${n}`} active={genre === g} onPress={() => setGenre(g)} />
-              ))}
-            </ScrollView>
-          ) : (
-            <Text style={styles.count}>{all.length}チャンネル</Text>
-          )
-        }
-        renderItem={({ item }) => (
-          <Pressable
-            onPress={() =>
-              router.push({
-                pathname: '/watch/[country]/[channel]',
-                params: { country: item.country, channel: item.slug },
-              })
-            }
-            style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
-            <View style={styles.thumbWrap}>
-              <Image source={{ uri: thumbUrl(item) }} style={styles.thumb} contentFit="cover" transition={150} />
-              <View style={styles.liveTag}>
-                <Text style={styles.liveText}>LIVE</Text>
+      {loading ? (
+        <View style={[styles.center, { paddingTop: headerHeight }]}>
+          <ActivityIndicator color={palette.accent} />
+        </View>
+      ) : (
+        <FlatList
+          data={list}
+          keyExtractor={(c) => c.slug}
+          contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: insets.bottom + 16 }}
+          ListHeaderComponent={
+            error ? (
+              <Text style={styles.error}>{error}</Text>
+            ) : genres.length > 1 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.chips}>
+                <Chip label={`すべて ${all.length}`} active={!genre} onPress={() => setGenre(null)} />
+                {genres.map(([g, n]) => (
+                  <Chip key={g} label={`${genreJa(g)} ${n}`} active={genre === g} onPress={() => setGenre(g)} />
+                ))}
+              </ScrollView>
+            ) : (
+              <Text style={styles.count}>{all.length}チャンネル</Text>
+            )
+          }
+          ListEmptyComponent={<Text style={styles.empty}>チャンネルがありません</Text>}
+          renderItem={({ item }) => (
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: '/watch/[country]/[channel]',
+                  params: { country: item.country, channel: item.slug },
+                })
+              }
+              style={({ pressed }) => [styles.row, pressed && { opacity: 0.6 }]}>
+              <View style={styles.thumbWrap}>
+                <Image source={{ uri: thumbUrl(item) }} style={styles.thumb} contentFit="cover" transition={150} />
+                <View style={styles.liveTag}>
+                  <Text style={styles.liveText}>LIVE</Text>
+                </View>
               </View>
-            </View>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={styles.name} numberOfLines={2}>
-                {item.name}
-              </Text>
-              <Text style={styles.meta} numberOfLines={1}>
-                {genreJa(item.genre)}
-                {item.lang ? ` ・ ${item.lang}` : ''}
-              </Text>
-            </View>
-          </Pressable>
-        )}
-      />
+              <View style={{ flex: 1, gap: 4 }}>
+                <Text style={styles.name} numberOfLines={2}>
+                  {item.name}
+                </Text>
+                <Text style={styles.meta} numberOfLines={1}>
+                  {genreJa(item.genre)}
+                  {item.lang ? ` ・ ${item.lang}` : ''}
+                </Text>
+              </View>
+            </Pressable>
+          )}
+        />
+      )}
     </View>
   );
 }
@@ -98,6 +113,8 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: palette.bg },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: palette.bg },
   dim: { color: palette.textDim },
+  error: { color: palette.live, paddingHorizontal: 16, paddingVertical: 12 },
+  empty: { color: palette.textDim, paddingHorizontal: 16, paddingVertical: 24, textAlign: 'center' },
   count: { color: palette.textDim, paddingHorizontal: 16, paddingVertical: 12 },
   chips: { gap: 8, paddingHorizontal: 12, paddingVertical: 12 },
   chip: {
