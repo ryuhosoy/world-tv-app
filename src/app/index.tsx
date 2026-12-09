@@ -1,39 +1,114 @@
+import { Image } from 'expo-image';
 import { router, Stack } from 'expo-router';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
 import {
   FlatList,
   Keyboard,
+  LayoutChangeEvent,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { WorldMap } from '@/components/world-map';
 import { palette } from '@/constants/palette';
-import { channels, countries } from '@/data';
+import { Channel, channels, channelsOf, countries, countryBySlug, genreJa, thumbUrl } from '@/data';
 import { flagOf } from '@/data/flags';
+
+const DEFAULT_PANEL_RATIO = 0.46;
+const MIN_PANEL_RATIO = 0.22;
+const MIN_PANEL_PX = 180;
 
 export default function MapScreen() {
   const insets = useSafeAreaInsets();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<ElementRef<typeof TextInput>>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [genre, setGenre] = useState<string | null>(null);
+  const [mapH, setMapH] = useState(0);
+  const lastPanelH = useRef(0);
+
+  const panelHAnim = useSharedValue(0);
+  const dragStartH = useSharedValue(0);
+  const mapHShared = useSharedValue(0);
 
   const dismissInput = useCallback(() => {
     inputRef.current?.blur();
     Keyboard.dismiss();
   }, []);
 
-  const openCountry = useCallback((slug: string) => {
+  const selectCountry = useCallback((slug: string) => {
     setSelected(slug);
+    setGenre(null);
     setQuery('');
     inputRef.current?.blur();
     Keyboard.dismiss();
-    router.push({ pathname: '/country/[country]', params: { country: slug } });
   }, []);
+
+  const clearCountry = useCallback(() => {
+    setSelected(null);
+    setGenre(null);
+  }, []);
+
+  const persistPanelH = useCallback((h: number) => {
+    lastPanelH.current = h;
+  }, []);
+
+  useEffect(() => {
+    mapHShared.set(mapH);
+  }, [mapH, mapHShared]);
+
+  useEffect(() => {
+    if (!selected || mapH <= 0) return;
+    const minH = Math.min(Math.max(MIN_PANEL_PX, mapH * MIN_PANEL_RATIO), mapH);
+    const next =
+      lastPanelH.current > 0
+        ? Math.max(minH, Math.min(mapH, lastPanelH.current))
+        : Math.round(mapH * DEFAULT_PANEL_RATIO);
+    panelHAnim.set(next);
+    lastPanelH.current = next;
+  }, [selected, mapH, panelHAnim]);
+
+  const onMapWrapLayout = useCallback((e: LayoutChangeEvent) => {
+    setMapH(e.nativeEvent.layout.height);
+  }, []);
+
+  const pan = usePanGesture({
+    onBegin: () => {
+      dragStartH.set(panelHAnim.get());
+    },
+    onUpdate: (e) => {
+      const maxH = mapHShared.get();
+      if (maxH <= 0) return;
+      const minH = Math.min(Math.max(MIN_PANEL_PX, maxH * MIN_PANEL_RATIO), maxH);
+      // Finger up (negative changeY) → taller panel; finger down → shorter
+      const next = Math.max(minH, Math.min(maxH, panelHAnim.get() - e.changeY));
+      panelHAnim.set(next);
+    },
+    onDeactivate: () => {
+      scheduleOnRN(persistPanelH, panelHAnim.get());
+    },
+  });
+
+  const panelStyle = useAnimatedStyle(() => ({
+    height: panelHAnim.get(),
+  }));
+
+  const info = selected ? countryBySlug.get(selected) : undefined;
+  const allChannels = useMemo(() => (selected ? channelsOf(selected) : []), [selected]);
+  const genres = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const c of allChannels) counts.set(c.genre, (counts.get(c.genre) ?? 0) + 1);
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+  }, [allChannels]);
+  const channelList = genre ? allChannels.filter((c) => c.genre === genre) : allChannels;
 
   const q = query.trim().toLowerCase();
   const filtered = useMemo(() => {
@@ -42,8 +117,14 @@ export default function MapScreen() {
       (c) => c.nameJa.toLowerCase().includes(q) || c.nameEn.toLowerCase().includes(q),
     );
   }, [q]);
-
   const searching = q.length > 0;
+
+  const openChannel = useCallback((item: Channel) => {
+    router.push({
+      pathname: '/watch/[country]/[channel]',
+      params: { country: item.country, channel: item.slug },
+    });
+  }, []);
 
   return (
     <View style={styles.screen}>
@@ -60,22 +141,24 @@ export default function MapScreen() {
           clearButtonMode="while-editing"
           returnKeyType="search"
           onSubmitEditing={dismissInput}
-          // IME（日本語入力）を妨げないよう autoCorrect / autoCapitalize は触らない
         />
       </View>
 
       <View
         style={styles.mapWrap}
+        onLayout={onMapWrapLayout}
         onStartShouldSetResponderCapture={() => {
           dismissInput();
           return false;
         }}>
-        <WorldMap selected={selected} onSelect={openCountry} />
-        <View pointerEvents="none" style={styles.mapHint}>
-          <Text style={styles.mapHintText}>
-            {countries.length}か国・{channels.length}チャンネル ｜ ピンチで拡大・国をタップ
-          </Text>
-        </View>
+        <WorldMap selected={selected} onSelect={selectCountry} onPressEmpty={clearCountry} />
+        {!selected ? (
+          <View pointerEvents="none" style={styles.mapHint}>
+            <Text style={styles.mapHintText}>
+              {countries.length}か国・{channels.length}チャンネル ｜ ピンチで拡大・国をタップ
+            </Text>
+          </View>
+        ) : null}
 
         {searching ? (
           <View
@@ -92,8 +175,8 @@ export default function MapScreen() {
               contentContainerStyle={{ paddingBottom: insets.bottom + 8 }}
               renderItem={({ item }) => (
                 <Pressable
-                  onPress={() => openCountry(item.slug)}
-                  style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}>
+                  onPress={() => selectCountry(item.slug)}
+                  style={({ pressed }) => [styles.countryRow, pressed && styles.rowPressed]}>
                   <Text style={styles.flag}>{flagOf(item.slug)}</Text>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.rowTitle}>{item.nameJa}</Text>
@@ -108,8 +191,94 @@ export default function MapScreen() {
             />
           </View>
         ) : null}
+
+        {selected && info && !searching ? (
+          <Animated.View style={[styles.panel, panelStyle]}>
+            <GestureDetector gesture={pan}>
+              <Animated.View>
+                <View style={styles.dragHandle}>
+                  <View style={styles.dragPill} />
+                </View>
+                <View style={styles.panelHeader}>
+                  <Text style={styles.panelTitle}>
+                    {flagOf(selected)} {info.nameJa}
+                  </Text>
+                  <Text style={styles.panelSub}>
+                    {info.nameEn} ・ {allChannels.length}チャンネル
+                  </Text>
+                </View>
+              </Animated.View>
+            </GestureDetector>
+
+            {genres.length > 1 ? (
+              <View style={styles.chipsBar}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.chips}>
+                  <Chip
+                    label={`すべて ${allChannels.length}`}
+                    active={!genre}
+                    onPress={() => setGenre(null)}
+                  />
+                  {genres.map(([g, n]) => (
+                    <Chip
+                      key={g}
+                      label={`${genreJa(g)} ${n}`}
+                      active={genre === g}
+                      onPress={() => setGenre(g)}
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
+
+            <FlatList
+              data={channelList}
+              keyExtractor={(c) => c.slug}
+              style={styles.channelList}
+              contentContainerStyle={{
+                paddingBottom: Math.max(insets.bottom, 8) + 8,
+              }}
+              renderItem={({ item }) => (
+                <Pressable
+                  onPress={() => openChannel(item)}
+                  style={({ pressed }) => [styles.channelRow, pressed && { opacity: 0.6 }]}>
+                  <View style={styles.thumbWrap}>
+                    <Image
+                      source={{ uri: thumbUrl(item) }}
+                      style={styles.thumb}
+                      contentFit="cover"
+                      transition={150}
+                    />
+                    <View style={styles.liveTag}>
+                      <Text style={styles.liveText}>LIVE</Text>
+                    </View>
+                  </View>
+                  <View style={{ flex: 1, gap: 4 }}>
+                    <Text style={styles.channelName} numberOfLines={2}>
+                      {item.name}
+                    </Text>
+                    <Text style={styles.channelMeta} numberOfLines={1}>
+                      {genreJa(item.genre)}
+                      {item.lang ? ` ・ ${item.lang}` : ''}
+                    </Text>
+                  </View>
+                </Pressable>
+              )}
+            />
+          </Animated.View>
+        ) : null}
       </View>
     </View>
+  );
+}
+
+function Chip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} style={[styles.chip, active && styles.chipActive]}>
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+    </Pressable>
   );
 }
 
@@ -144,8 +313,9 @@ const styles = StyleSheet.create({
   results: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(11,16,32,0.94)',
+    zIndex: 2,
   },
-  row: {
+  countryRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
@@ -166,4 +336,79 @@ const styles = StyleSheet.create({
   },
   badgeText: { color: palette.accent, fontWeight: '700', fontVariant: ['tabular-nums'] },
   empty: { color: palette.textDim, textAlign: 'center', marginTop: 24 },
+  panel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: palette.bg,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: palette.border,
+    zIndex: 1,
+    overflow: 'hidden',
+  },
+  dragHandle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingTop: 8,
+    paddingBottom: 6,
+  },
+  dragPill: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: palette.textDim,
+    opacity: 0.7,
+  },
+  panelHeader: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 4,
+    gap: 2,
+  },
+  panelTitle: { color: palette.text, fontSize: 18, fontWeight: '700' },
+  panelSub: { color: palette.textDim, fontSize: 12 },
+  chipsBar: { flexGrow: 0, flexShrink: 0 },
+  chips: { gap: 8, paddingHorizontal: 12, paddingVertical: 8 },
+  chip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: palette.surface,
+    borderWidth: 1,
+    borderColor: palette.border,
+  },
+  chipActive: { backgroundColor: palette.accent, borderColor: palette.accent },
+  chipText: { color: palette.text, fontSize: 13 },
+  chipTextActive: { color: palette.bg, fontWeight: '700' },
+  channelList: { flex: 1, backgroundColor: palette.bg },
+  channelRow: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    alignItems: 'center',
+  },
+  thumbWrap: {
+    width: 128,
+    aspectRatio: 16 / 9,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: palette.surface,
+  },
+  thumb: { width: '100%', height: '100%' },
+  liveTag: {
+    position: 'absolute',
+    left: 6,
+    top: 6,
+    backgroundColor: palette.live,
+    borderRadius: 4,
+    paddingHorizontal: 5,
+    paddingVertical: 1,
+  },
+  liveText: { color: '#fff', fontSize: 10, fontWeight: '800' },
+  channelName: { color: palette.text, fontSize: 15, fontWeight: '600' },
+  channelMeta: { color: palette.textDim, fontSize: 12 },
 });

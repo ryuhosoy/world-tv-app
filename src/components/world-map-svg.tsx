@@ -1,4 +1,4 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { LayoutChangeEvent, StyleSheet, View } from 'react-native';
 import {
   GestureDetector,
@@ -26,6 +26,7 @@ function labelScreenPx(zoom: number) {
 type Props = {
   selected?: string | null;
   onSelect: (slug: string) => void;
+  onPressEmpty?: () => void;
 };
 
 /** Width (in map units) that shows the whole world vs. fills the container with no empty bands. */
@@ -61,10 +62,12 @@ function clampViewBox(vb: ViewBox, width: number, height: number): ViewBox {
 const Countries = memo(function Countries({
   selected,
   onSelect,
+  onPressEmpty,
   strokeWidth,
 }: {
   selected?: string | null;
   onSelect: (slug: string) => void;
+  onPressEmpty?: () => void;
   strokeWidth: number;
 }) {
   return (
@@ -79,7 +82,7 @@ const Countries = memo(function Countries({
             fill={fill}
             stroke={palette.border}
             strokeWidth={strokeWidth}
-            onPress={has ? () => onSelect(c.slug) : undefined}
+            onPress={has ? () => onSelect(c.slug) : onPressEmpty}
           />
         );
       })}
@@ -87,7 +90,7 @@ const Countries = memo(function Countries({
   );
 });
 
-export function WorldMapSvg({ selected, onSelect }: Props) {
+export function WorldMapSvg({ selected, onSelect, onPressEmpty }: Props) {
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [vb, setVb] = useState<ViewBox | null>(null);
 
@@ -108,6 +111,26 @@ export function WorldMapSvg({ selected, onSelect }: Props) {
     tx.set(0);
     ty.set(0);
   }, [vb, scale, tx, ty]);
+
+  // Pan to the selected country without changing zoom (above the bottom panel).
+  useEffect(() => {
+    if (!selected || !size) return;
+    const shape = map.countries.find((c) => c.slug === selected);
+    if (!shape) return;
+    setVb((prev) => {
+      if (!prev) return prev;
+      return clampViewBox(
+        {
+          x: shape.cx - prev.w / 2,
+          y: shape.cy - prev.h * 0.28,
+          w: prev.w,
+          h: prev.h,
+        },
+        size.width,
+        size.height,
+      );
+    });
+  }, [selected, size]);
 
   const commit = useCallback(
     (s: number, x: number, y: number) => {
@@ -175,8 +198,20 @@ export function WorldMapSvg({ selected, onSelect }: Props) {
         <GestureDetector gesture={gesture}>
           <Animated.View style={[styles.layer, { transformOrigin: 'top left' }, animatedStyle]}>
             <Svg width={size.width} height={size.height} viewBox={`${vb.x} ${vb.y} ${vb.w} ${vb.h}`}>
-              <Rect x={-map.width} y={-map.height} width={map.width * 3} height={map.height * 3} fill={palette.ocean} />
-              <Countries selected={selected} onSelect={onSelect} strokeWidth={strokeWidth} />
+              <Rect
+                x={-map.width}
+                y={-map.height}
+                width={map.width * 3}
+                height={map.height * 3}
+                fill={palette.ocean}
+                onPress={onPressEmpty}
+              />
+              <Countries
+                selected={selected}
+                onSelect={onSelect}
+                onPressEmpty={onPressEmpty}
+                strokeWidth={strokeWidth}
+              />
               {labels.map(({ country, shape }) => {
                 const iso = iso2Of(country.slug);
                 if (!iso) return null;

@@ -10,7 +10,7 @@ import Mapbox, {
   SymbolLayer,
   VectorSource,
 } from '@rnmapbox/maps';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ElementRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { palette } from '@/constants/palette';
@@ -20,6 +20,7 @@ import { iso2Of, slugFromIso2 } from '@/data/flags';
 type Props = {
   selected?: string | null;
   onSelect: (slug: string) => void;
+  onPressEmpty?: () => void;
 };
 
 const TOKEN = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? '';
@@ -36,8 +37,20 @@ function svgToLonLat(cx: number, cy: number): [number, number] {
   return [lon, lat];
 }
 
-export function WorldMapMapbox({ selected, onSelect }: Props) {
+export function WorldMapMapbox({ selected, onSelect, onPressEmpty }: Props) {
   const [ready, setReady] = useState(false);
+  const [mapHeight, setMapHeight] = useState(0);
+  const cameraRef = useRef<ElementRef<typeof Camera>>(null);
+  const pickingCountry = useRef(false);
+  const shapeBySlug = useMemo(() => new Map(map.countries.map((c) => [c.slug, c])), []);
+
+  const selectCountry = (slug: string) => {
+    pickingCountry.current = true;
+    onSelect(slug);
+    requestAnimationFrame(() => {
+      pickingCountry.current = false;
+    });
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -50,6 +63,22 @@ export function WorldMapMapbox({ selected, onSelect }: Props) {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!ready || !selected) return;
+    const shape = shapeBySlug.get(selected);
+    if (!shape) return;
+    const [lon, lat] = svgToLonLat(shape.cx, shape.cy);
+    // Keep current zoom; only recenter on the country (above the bottom panel).
+    cameraRef.current?.setCamera({
+      centerCoordinate: [lon, lat],
+      animationMode: 'easeTo',
+      animationDuration: 700,
+      padding: {
+        paddingBottom: mapHeight > 0 ? mapHeight * 0.23 : 160,
+      },
+    });
+  }, [ready, selected, shapeBySlug, mapHeight]);
 
   const isoCodes = useMemo(
     () => countries.map((c) => iso2Of(c.slug)).filter((v): v is string => !!v),
@@ -128,7 +157,7 @@ export function WorldMapMapbox({ selected, onSelect }: Props) {
   }
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={(e) => setMapHeight(e.nativeEvent.layout.height)}>
       <MapView
         style={styles.map}
         styleURL={StyleURL.Dark}
@@ -136,8 +165,12 @@ export function WorldMapMapbox({ selected, onSelect }: Props) {
         compassEnabled={false}
         scaleBarEnabled={false}
         logoEnabled
-        attributionEnabled>
+        attributionEnabled
+        onPress={() => {
+          if (!pickingCountry.current) onPressEmpty?.();
+        }}>
         <Camera
+          ref={cameraRef}
           defaultSettings={{
             centerCoordinate: [20, 18],
             zoomLevel: 1.35,
@@ -163,7 +196,7 @@ export function WorldMapMapbox({ selected, onSelect }: Props) {
           onPress={(e) => {
             const iso = e.features?.[0]?.properties?.iso_3166_1 as string | undefined;
             const slug = slugFromIso2(iso);
-            if (slug && countryBySlug.has(slug)) onSelect(slug);
+            if (slug && countryBySlug.has(slug)) selectCountry(slug);
           }}>
           <FillLayer
             id="countries-active-fill"
@@ -225,7 +258,7 @@ export function WorldMapMapbox({ selected, onSelect }: Props) {
           hitbox={{ width: 48, height: 48 }}
           onPress={(e) => {
             const slug = e.features?.[0]?.properties?.slug as string | undefined;
-            if (slug && countryBySlug.has(slug)) onSelect(slug);
+            if (slug && countryBySlug.has(slug)) selectCountry(slug);
           }}>
           <SymbolLayer
             id="country-flag-symbols"

@@ -5,6 +5,7 @@ import { WorldMapSvg } from '@/components/world-map-svg';
 type Props = {
   selected?: string | null;
   onSelect: (slug: string) => void;
+  onPressEmpty?: () => void;
 };
 
 /** Mapbox needs a custom native build. Expo Go falls back to the SVG map. */
