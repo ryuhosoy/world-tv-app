@@ -27,11 +27,6 @@ export function findChannel(country: string, slug: string) {
   return channels.find((c) => c.country === country && c.slug === slug);
 }
 
-/** Official embed page: always points at the channel's current live stream. */
-export function embedUrl(ch: Channel) {
-  return `https://globenow.tv/ja/embed/tv/${ch.country}/${ch.slug}`;
-}
-
 export function youtubeUrl(ch: Channel) {
   return `https://www.youtube.com/watch?v=${ch.yt}`;
 }

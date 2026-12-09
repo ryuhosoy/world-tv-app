@@ -1,67 +1,55 @@
-import * as WebBrowser from 'expo-web-browser';
+import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { WebView } from 'react-native-webview';
 
 import { palette } from '@/constants/palette';
 
-type Props = { url: string; reloadKey: number };
+type Props = { videoId: string; reloadKey: number };
 
-// Trim the embed widget down to the bare player and start playback.
-const HIDE_CSS =
-  'html,body{background:#000!important;overflow:hidden!important}' +
-  '.w{border:0!important;border-radius:0!important;background:#000!important}' +
-  '.tvh,.ft,.row,.note,.brand,a[data-embed-more]{display:none!important}' +
-  '.tvp{margin:0!important;border-radius:0!important}';
+function playerHtml(videoId: string) {
+  const src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?playsinline=1&autoplay=1&rel=0&modestbranding=1`;
+  return `<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <style>
+    html, body { margin: 0; padding: 0; background: #000; width: 100%; height: 100%; overflow: hidden; }
+    iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <iframe
+    src="${src}"
+    title="YouTube player"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+    allowfullscreen
+    referrerpolicy="strict-origin-when-cross-origin"
+  ></iframe>
+</body>
+</html>`;
+}
 
-const INJECT_BEFORE = `
-(function () {
-  var css = document.createElement('style');
-  css.textContent = ${JSON.stringify(HIDE_CSS)};
-  (document.head || document.documentElement).appendChild(css);
-})();
-true;
-`;
+export function TvPlayer({ videoId, reloadKey }: Props) {
+  const html = useMemo(() => playerHtml(videoId), [videoId]);
 
-const INJECT = `
-(function () {
-  var css = document.createElement('style');
-  css.textContent = ${JSON.stringify(HIDE_CSS)};
-  (document.head || document.documentElement).appendChild(css);
-  document.querySelectorAll('.tvh,.ft,.row,.note,.brand,a[data-embed-more]').forEach(function (el) {
-    el.remove();
-  });
-  function play() {
-    var b = document.querySelector('[data-yt]');
-    if (b && !b.querySelector('iframe')) b.click();
-  }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', play); else play();
-})();
-true;
-`;
-
-export function TvPlayer({ url, reloadKey }: Props) {
   return (
     <View style={styles.box}>
       <WebView
-        key={reloadKey}
-        source={{ uri: url }}
+        key={`${videoId}-${reloadKey}`}
+        source={{ html, baseUrl: 'https://www.youtube-nocookie.com' }}
         style={styles.web}
-        injectedJavaScriptBeforeContentLoaded={INJECT_BEFORE}
-        injectedJavaScript={INJECT}
         allowsInlineMediaPlayback
         allowsFullscreenVideo
         mediaPlaybackRequiresUserAction={false}
         javaScriptEnabled
         domStorageEnabled
-        originWhitelist={['https://*']}
+        originWhitelist={['*']}
         setSupportMultipleWindows={false}
-        onShouldStartLoadWithRequest={(req) => {
-          // the player lives in a sub-frame; only the embed page itself may load at top level
-          if (req.isTopFrame === false) return true;
-          if (req.url.startsWith(url)) return true;
-          WebBrowser.openBrowserAsync(req.url);
-          return false;
-        }}
+        scrollEnabled={false}
+        bounces={false}
+        // YouTube blocks bare WebView loads without a document Referer (Error 153).
+        // HTML + baseUrl supplies one; do not intercept navigations inside the player.
       />
     </View>
   );

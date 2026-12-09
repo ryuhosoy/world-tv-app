@@ -39,14 +39,19 @@ npx expo start --web
 
 - `src/app/index.tsx` — Mapbox 地球儀＋国一覧検索
 - `src/app/country/[country].tsx` — 国のチャンネル一覧（ジャンル絞り込み）
-- `src/app/watch/[country]/[channel].tsx` — 再生画面（埋め込みプレイヤー＝常に最新の配信）
+- `src/app/watch/[country]/[channel].tsx` — 再生画面（YouTube embed）
 - `src/components/world-map.tsx` — Mapbox globe（ネイティブ）
 - `src/components/world-map.web.tsx` — SVG 地図（Web）
-- `src/data/channels.json` — チャンネルデータ
+- `src/data/channels.json` — チャンネルデータ（`yt` = YouTube 動画 ID）
 - `src/data/world-map.json` — 国ラベル位置用（SVG 由来の重心）
+
+再生は YouTube embed（WebView 内の iframe + Referer 付き）で行います。実行時に外部カタログサイトへ依存しません。
+ライブ配信の動画 ID は変わることがあるため、再生できない場合は `channels.json` の更新が必要です。
 
 ## チャンネルデータの更新
 
 ```bash
 npm run update-channels
 ```
+
+※ 更新スクリプトはカタログ同期用に外部サイトを参照します。アプリ本体の再生には使われません。

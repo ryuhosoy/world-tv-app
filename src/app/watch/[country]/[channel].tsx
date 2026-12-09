@@ -7,11 +7,17 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TvPlayer } from '@/components/tv-player';
 import { palette } from '@/constants/palette';
-import { channelsOf, countryBySlug, embedUrl, findChannel, genreJa, thumbUrl, youtubeUrl } from '@/data';
+import { channelsOf, countryBySlug, findChannel, genreJa, thumbUrl, youtubeUrl } from '@/data';
 import { flagOf } from '@/data/flags';
 
+function param(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 export default function WatchScreen() {
-  const { country, channel } = useLocalSearchParams<{ country: string; channel: string }>();
+  const params = useLocalSearchParams<{ country: string; channel: string }>();
+  const country = param(params.country) ?? '';
+  const channel = param(params.channel) ?? '';
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const ch = findChannel(country, channel);
@@ -36,7 +42,7 @@ export default function WatchScreen() {
         contentContainerStyle={{ paddingTop: headerHeight, paddingBottom: insets.bottom + 16 }}
         ListHeaderComponent={
           <View>
-            <TvPlayer url={embedUrl(ch)} reloadKey={reloadKey} />
+            <TvPlayer videoId={ch.yt} reloadKey={reloadKey} />
             <View style={styles.info}>
               <Text style={styles.title}>{ch.name}</Text>
               <Text style={styles.meta}>
@@ -48,7 +54,7 @@ export default function WatchScreen() {
                 <Action label="▶ YouTubeで開く" onPress={() => Linking.openURL(youtubeUrl(ch))} />
               </View>
               <Text style={styles.note}>
-                再生できない場合は配信が一時停止中か、地域制限の可能性があります。
+                再生できない場合は配信が一時停止中・地域制限、またはライブ動画IDの更新が必要な可能性があります。
               </Text>
               {others.length > 0 && <Text style={styles.section}>{info.nameJa}の他のチャンネル</Text>}
             </View>

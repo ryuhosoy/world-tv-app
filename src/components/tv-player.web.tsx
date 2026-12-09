@@ -1,18 +1,25 @@
-import { createElement } from 'react';
+import { createElement, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-type Props = { url: string; reloadKey: number };
+type Props = { videoId: string; reloadKey: number };
 
-/** On web the embed page is used as-is in an iframe (it's built for that). */
-export function TvPlayer({ url, reloadKey }: Props) {
+/** YouTube embed iframe for web. */
+export function TvPlayer({ videoId, reloadKey }: Props) {
+  const src = useMemo(
+    () =>
+      `https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?playsinline=1&autoplay=1&rel=0&modestbranding=1`,
+    [videoId],
+  );
+
   return (
     <View style={styles.box}>
       {createElement('iframe', {
-        key: reloadKey,
-        src: url,
-        title: 'TV player',
-        allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+        key: `${videoId}-${reloadKey}`,
+        src,
+        title: 'YouTube player',
+        allow: 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen',
         allowFullScreen: true,
+        referrerPolicy: 'strict-origin-when-cross-origin',
         style: { border: 0, width: '100%', height: '100%', background: '#000' },
       })}
     </View>
