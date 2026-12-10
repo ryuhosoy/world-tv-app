@@ -6,9 +6,10 @@ import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, V
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { palette } from '@/constants/palette';
-import { countryBySlug, genreJa, thumbUrl } from '@/data';
+import { countryBySlug, thumbUrl } from '@/data';
 import { flagOf } from '@/data/flags';
 import { useChannelsByCountry } from '@/hooks/use-channels';
+import { countryName, genreLabel, langLabel, t } from '@/i18n';
 
 function param(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -34,14 +35,14 @@ export default function CountryScreen() {
   if (!info) {
     return (
       <View style={styles.center}>
-        <Text style={styles.dim}>国が見つかりません</Text>
+        <Text style={styles.dim}>{t('countryNotFound')}</Text>
       </View>
     );
   }
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: `${flagOf(country)} ${info.nameJa}` }} />
+      <Stack.Screen options={{ title: `${flagOf(country)} ${countryName(info)}` }} />
       {loading ? (
         <View style={[styles.center, { paddingTop: headerHeight }]}>
           <ActivityIndicator color={palette.accent} />
@@ -59,16 +60,25 @@ export default function CountryScreen() {
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.chips}>
-                <Chip label={`すべて ${all.length}`} active={!genre} onPress={() => setGenre(null)} />
+                <Chip
+                  label={t('allGenres', { count: all.length })}
+                  active={!genre}
+                  onPress={() => setGenre(null)}
+                />
                 {genres.map(([g, n]) => (
-                  <Chip key={g} label={`${genreJa(g)} ${n}`} active={genre === g} onPress={() => setGenre(g)} />
+                  <Chip
+                    key={g}
+                    label={`${genreLabel(g)} ${n}`}
+                    active={genre === g}
+                    onPress={() => setGenre(g)}
+                  />
                 ))}
               </ScrollView>
             ) : (
-              <Text style={styles.count}>{all.length}チャンネル</Text>
+              <Text style={styles.count}>{t('channelCount', { count: all.length })}</Text>
             )
           }
-          ListEmptyComponent={<Text style={styles.empty}>チャンネルがありません</Text>}
+          ListEmptyComponent={<Text style={styles.empty}>{t('noChannels')}</Text>}
           renderItem={({ item }) => (
             <Pressable
               onPress={() =>
@@ -89,8 +99,8 @@ export default function CountryScreen() {
                   {item.name}
                 </Text>
                 <Text style={styles.meta} numberOfLines={1}>
-                  {genreJa(item.genre)}
-                  {item.lang ? ` ・ ${item.lang}` : ''}
+                  {genreLabel(item.genre)}
+                  {item.lang ? ` ・ ${langLabel(item.lang)}` : ''}
                 </Text>
               </View>
             </Pressable>

@@ -34,30 +34,3 @@ export function youtubeUrl(ch: Channel) {
 export function thumbUrl(ch: Channel) {
   return `https://i.ytimg.com/vi/${ch.yt}/mqdefault.jpg`;
 }
-
-const GENRE_JA: Record<string, string> = {
-  News: 'ニュース',
-  Kids: 'キッズ',
-  General: '総合',
-  Entertainment: 'エンタメ',
-  Religious: '宗教',
-  Music: '音楽',
-  Animation: 'アニメ',
-  Shopping: 'ショッピング',
-  Business: 'ビジネス',
-  Series: 'ドラマ',
-  Comedy: 'コメディ',
-  Education: '教育',
-  Sports: 'スポーツ',
-  Classic: 'クラシック',
-  Legislative: '議会',
-  Movies: '映画',
-  Science: 'サイエンス',
-  Lifestyle: 'ライフスタイル',
-  Documentary: 'ドキュメンタリー',
-  Cooking: '料理',
-};
-
-export function genreJa(genre: string) {
-  return GENRE_JA[genre] ?? genre;
-}

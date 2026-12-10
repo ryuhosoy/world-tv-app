@@ -43,6 +43,15 @@
         {
           "RNMapboxMapsVersion": "11.33.0"
         }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": ["en", "ja"],
+            "android": ["en", "ja"]
+          }
+        }
       ]
     ],
     "experiments": {

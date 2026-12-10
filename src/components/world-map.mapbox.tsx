@@ -16,6 +16,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import { palette } from '@/constants/palette';
 import { countries, countryBySlug, map } from '@/data';
 import { iso2Of, slugFromIso2 } from '@/data/flags';
+import { t } from '@/i18n';
 
 type Props = {
   selected?: string | null;
@@ -144,10 +145,8 @@ export function WorldMapMapbox({ selected, onSelect, onPressEmpty }: Props) {
   if (!TOKEN) {
     return (
       <View style={styles.fallback}>
-        <Text style={styles.fallbackTitle}>Mapbox トークンが未設定です</Text>
-        <Text style={styles.fallbackBody}>
-          プロジェクト直下に `.env` を作り、EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN を設定してください。
-        </Text>
+        <Text style={styles.fallbackTitle}>{t('mapboxTokenMissingTitle')}</Text>
+        <Text style={styles.fallbackBody}>{t('mapboxTokenMissingBody')}</Text>
       </View>
     );
   }

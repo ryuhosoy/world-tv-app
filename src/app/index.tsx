@@ -20,9 +20,10 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { WorldMap } from '@/components/world-map';
 import { palette } from '@/constants/palette';
-import { Channel, channels, countries, countryBySlug, genreJa, thumbUrl } from '@/data';
+import { Channel, channels, countries, countryBySlug, thumbUrl } from '@/data';
 import { flagOf } from '@/data/flags';
 import { useChannelsByCountry } from '@/hooks/use-channels';
+import { countryName, genreLabel, isJapanese, langLabel, t } from '@/i18n';
 
 const DEFAULT_PANEL_RATIO = 0.46;
 const MIN_PANEL_RATIO = 0.22;
@@ -137,7 +138,7 @@ export default function MapScreen() {
           ref={inputRef}
           value={query}
           onChangeText={setQuery}
-          placeholder="国名で検索（例: 日本, France）"
+          placeholder={t('searchPlaceholder')}
           placeholderTextColor={palette.textDim}
           style={styles.search}
           clearButtonMode="while-editing"
@@ -157,7 +158,7 @@ export default function MapScreen() {
         {!selected ? (
           <View pointerEvents="none" style={styles.mapHint}>
             <Text style={styles.mapHintText}>
-              {countries.length}か国・{channels.length}チャンネル ｜ ピンチで拡大・国をタップ
+              {t('mapHint', { countries: countries.length, channels: channels.length })}
             </Text>
           </View>
         ) : null}
@@ -181,15 +182,15 @@ export default function MapScreen() {
                   style={({ pressed }) => [styles.countryRow, pressed && styles.rowPressed]}>
                   <Text style={styles.flag}>{flagOf(item.slug)}</Text>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.rowTitle}>{item.nameJa}</Text>
-                    <Text style={styles.rowSub}>{item.nameEn}</Text>
+                    <Text style={styles.rowTitle}>{countryName(item)}</Text>
+                    {isJapanese() ? <Text style={styles.rowSub}>{item.nameEn}</Text> : null}
                   </View>
                   <View style={styles.badge}>
                     <Text style={styles.badgeText}>{item.count}</Text>
                   </View>
                 </Pressable>
               )}
-              ListEmptyComponent={<Text style={styles.empty}>該当する国がありません</Text>}
+              ListEmptyComponent={<Text style={styles.empty}>{t('noCountries')}</Text>}
             />
           </View>
         ) : null}
@@ -203,10 +204,11 @@ export default function MapScreen() {
                 </View>
                 <View style={styles.panelHeader}>
                   <Text style={styles.panelTitle}>
-                    {flagOf(selected)} {info.nameJa}
+                    {flagOf(selected)} {countryName(info)}
                   </Text>
                   <Text style={styles.panelSub}>
-                    {info.nameEn} ・ {channelsLoading ? '…' : `${allChannels.length}チャンネル`}
+                    {isJapanese() ? `${info.nameEn} ・ ` : ''}
+                    {channelsLoading ? '…' : t('channelCount', { count: allChannels.length })}
                   </Text>
                 </View>
               </Animated.View>
@@ -225,14 +227,14 @@ export default function MapScreen() {
                       showsHorizontalScrollIndicator={false}
                       contentContainerStyle={styles.chips}>
                       <Chip
-                        label={`すべて ${allChannels.length}`}
+                        label={t('allGenres', { count: allChannels.length })}
                         active={!genre}
                         onPress={() => setGenre(null)}
                       />
                       {genres.map(([g, n]) => (
                         <Chip
                           key={g}
-                          label={`${genreJa(g)} ${n}`}
+                          label={`${genreLabel(g)} ${n}`}
                           active={genre === g}
                           onPress={() => setGenre(g)}
                         />
@@ -249,7 +251,7 @@ export default function MapScreen() {
                     paddingBottom: Math.max(insets.bottom, 8) + 8,
                   }}
                   ListEmptyComponent={
-                    <Text style={styles.panelEmpty}>チャンネルがありません</Text>
+                    <Text style={styles.panelEmpty}>{t('noChannels')}</Text>
                   }
                   renderItem={({ item }) => (
                     <Pressable
@@ -271,8 +273,8 @@ export default function MapScreen() {
                           {item.name}
                         </Text>
                         <Text style={styles.channelMeta} numberOfLines={1}>
-                          {genreJa(item.genre)}
-                          {item.lang ? ` ・ ${item.lang}` : ''}
+                          {genreLabel(item.genre)}
+                          {item.lang ? ` ・ ${langLabel(item.lang)}` : ''}
                         </Text>
                       </View>
                     </Pressable>

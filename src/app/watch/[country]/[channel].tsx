@@ -7,9 +7,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TvPlayer } from '@/components/tv-player';
 import { palette } from '@/constants/palette';
-import { countryBySlug, genreJa, thumbUrl, youtubeUrl } from '@/data';
+import { countryBySlug, thumbUrl, youtubeUrl } from '@/data';
 import { flagOf } from '@/data/flags';
 import { useChannel, useChannelsByCountry } from '@/hooks/use-channels';
+import { countryName, genreLabel, langLabel, t } from '@/i18n';
 
 function param(value: string | string[] | undefined) {
   return Array.isArray(value) ? value[0] : value;
@@ -41,7 +42,7 @@ export default function WatchScreen() {
   if (!ch || !info) {
     return (
       <View style={styles.center}>
-        <Text style={styles.dim}>チャンネルが見つかりません</Text>
+        <Text style={styles.dim}>{t('channelNotFound')}</Text>
       </View>
     );
   }
@@ -59,18 +60,16 @@ export default function WatchScreen() {
             <View style={styles.info}>
               <Text style={styles.title}>{ch.name}</Text>
               <Text style={styles.meta}>
-                {flagOf(country)} {info.nameJa} ・ {genreJa(ch.genre)}
-                {ch.lang ? ` ・ ${ch.lang}` : ''}
+                {flagOf(country)} {countryName(info)} ・ {genreLabel(ch.genre)}
+                {ch.lang ? ` ・ ${langLabel(ch.lang)}` : ''}
               </Text>
               <View style={styles.actions}>
-                <Action label="↻ 再読み込み" onPress={() => setReloadKey((k) => k + 1)} />
-                <Action label="▶ YouTubeで開く" onPress={() => Linking.openURL(youtubeUrl(ch))} />
+                <Action label={t('reload')} onPress={() => setReloadKey((k) => k + 1)} />
+                <Action label={t('openYoutube')} onPress={() => Linking.openURL(youtubeUrl(ch))} />
               </View>
-              <Text style={styles.note}>
-                再生できない場合は配信が一時停止中・地域制限、またはライブ動画IDの更新が必要な可能性があります。
-              </Text>
+              <Text style={styles.note}>{t('playbackNote')}</Text>
               {!loadingList && others.length > 0 && (
-                <Text style={styles.section}>{info.nameJa}の他のチャンネル</Text>
+                <Text style={styles.section}>{t('otherChannels', { country: countryName(info) })}</Text>
               )}
             </View>
           </View>
@@ -89,7 +88,7 @@ export default function WatchScreen() {
               <Text style={styles.rowName} numberOfLines={2}>
                 {item.name}
               </Text>
-              <Text style={styles.rowMeta}>{genreJa(item.genre)}</Text>
+              <Text style={styles.rowMeta}>{genreLabel(item.genre)}</Text>
             </View>
           </Pressable>
         )}

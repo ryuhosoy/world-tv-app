@@ -2,36 +2,33 @@ import { useEffect, useState } from 'react';
 
 import { fetchChannel, fetchChannelsByCountry } from '@/data/channels-api';
 import type { Channel } from '@/data';
+import { t } from '@/i18n';
 
 export function useChannelsByCountry(country: string | undefined) {
-  const [channels, setChannels] = useState<Channel[]>([]);
-  const [loading, setLoading] = useState(Boolean(country));
-  const [error, setError] = useState<string | null>(null);
+  const [data, setData] = useState<{
+    key: string;
+    channels: Channel[];
+    error: string | null;
+  }>({ key: '', channels: [], error: null });
 
   useEffect(() => {
-    if (!country) {
-      setChannels([]);
-      setLoading(false);
-      setError(null);
-      return;
-    }
+    if (!country) return;
 
+    const key = country;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
 
     fetchChannelsByCountry(country)
       .then((rows) => {
-        if (!cancelled) setChannels(rows);
+        if (!cancelled) setData({ key, channels: rows, error: null });
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setChannels([]);
-          setError(err instanceof Error ? err.message : 'チャンネルの取得に失敗しました');
+          setData({
+            key,
+            channels: [],
+            error: err instanceof Error ? err.message : t('channelsLoadFailed'),
+          });
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
 
     return () => {
@@ -39,38 +36,44 @@ export function useChannelsByCountry(country: string | undefined) {
     };
   }, [country]);
 
-  return { channels, loading, error };
+  if (!country) {
+    return { channels: [] as Channel[], loading: false, error: null as string | null };
+  }
+
+  const loading = data.key !== country;
+  return {
+    channels: loading ? [] : data.channels,
+    loading,
+    error: loading ? null : data.error,
+  };
 }
 
 export function useChannel(country: string | undefined, slug: string | undefined) {
-  const [channel, setChannel] = useState<Channel | null>(null);
-  const [loading, setLoading] = useState(Boolean(country && slug));
-  const [error, setError] = useState<string | null>(null);
+  const key = country && slug ? `${country}/${slug}` : '';
+  const [data, setData] = useState<{
+    key: string;
+    channel: Channel | null;
+    error: string | null;
+  }>({ key: '', channel: null, error: null });
 
   useEffect(() => {
-    if (!country || !slug) {
-      setChannel(null);
-      setLoading(false);
-      setError(null);
-      return;
-    }
+    if (!country || !slug) return;
 
+    const nextKey = `${country}/${slug}`;
     let cancelled = false;
-    setLoading(true);
-    setError(null);
 
     fetchChannel(country, slug)
       .then((row) => {
-        if (!cancelled) setChannel(row);
+        if (!cancelled) setData({ key: nextKey, channel: row, error: null });
       })
       .catch((err: unknown) => {
         if (!cancelled) {
-          setChannel(null);
-          setError(err instanceof Error ? err.message : 'チャンネルの取得に失敗しました');
+          setData({
+            key: nextKey,
+            channel: null,
+            error: err instanceof Error ? err.message : t('channelsLoadFailed'),
+          });
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
 
     return () => {
@@ -78,5 +81,14 @@ export function useChannel(country: string | undefined, slug: string | undefined
     };
   }, [country, slug]);
 
-  return { channel, loading, error };
+  if (!key) {
+    return { channel: null as Channel | null, loading: false, error: null as string | null };
+  }
+
+  const loading = data.key !== key;
+  return {
+    channel: loading ? null : data.channel,
+    loading,
+    error: loading ? null : data.error,
+  };
 }
