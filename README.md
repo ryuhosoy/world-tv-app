@@ -23,8 +23,6 @@ cp .env.example .env
 npm install
 npx expo prebuild --clean
 npx expo run:ios
-# または
-npx expo run:android
 ```
 
 Web では従来の SVG 地図フォールバック（`world-map.web.tsx`）が使われます。
