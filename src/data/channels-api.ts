@@ -1,6 +1,7 @@
 import { supabase } from '@/lib/supabase';
 
 import { channels as localChannels, type Channel } from './index';
+import { filterLiveChannels } from './youtube-live';
 
 type ChannelRow = {
   country: string;
@@ -9,6 +10,7 @@ type ChannelRow = {
   genre: string;
   lang: string;
   yt: string;
+  is_live?: boolean | null;
 };
 
 function toChannel(row: ChannelRow): Channel {
@@ -19,48 +21,80 @@ function toChannel(row: ChannelRow): Channel {
     genre: row.genre || 'General',
     lang: row.lang || '',
     yt: row.yt,
+    isLive: row.is_live === true,
   };
 }
 
-function localByCountry(country: string) {
-  return localChannels.filter((c) => c.country === country);
+function localByCountry(country: string): Channel[] {
+  return localChannels
+    .filter((c) => c.country === country)
+    .map((c) => ({ ...c, isLive: c.isLive === true }));
 }
 
-/** Fetch channels for one country from Supabase (falls back to local JSON). */
+/** Fetch currently-live channels for one country (falls back to local JSON). */
 export async function fetchChannelsByCountry(country: string): Promise<Channel[]> {
-  if (!supabase) return localByCountry(country);
+  let rows: Channel[];
 
-  const { data, error } = await supabase
-    .from('channels')
-    .select('country,slug,name,genre,lang,yt')
-    .eq('country', country)
-    .order('name');
+  if (!supabase) {
+    rows = localByCountry(country);
+  } else {
+    const withLive = await supabase
+      .from('channels')
+      .select('country,slug,name,genre,lang,yt,is_live')
+      .eq('country', country)
+      .order('name');
 
-  if (error) {
-    console.warn('[channels] supabase fetch failed, using local data:', error.message);
-    return localByCountry(country);
+    if (!withLive.error) {
+      rows = (withLive.data as ChannelRow[] | null)?.map(toChannel) ?? [];
+    } else {
+      // Column may be missing before schema migration — retry without is_live
+      const legacy = await supabase
+        .from('channels')
+        .select('country,slug,name,genre,lang,yt')
+        .eq('country', country)
+        .order('name');
+
+      if (legacy.error) {
+        console.warn('[channels] supabase fetch failed, using local data:', legacy.error.message);
+        rows = localByCountry(country);
+      } else {
+        rows = (legacy.data as ChannelRow[] | null)?.map(toChannel) ?? [];
+      }
+    }
   }
 
-  return (data as ChannelRow[] | null)?.map(toChannel) ?? [];
+  // Re-check YouTube so the list only includes streams that are live right now.
+  return filterLiveChannels(rows);
 }
 
-/** Fetch one channel from Supabase (falls back to local JSON). */
+/** Fetch one channel from Supabase (falls back to local JSON). Does not require live. */
 export async function fetchChannel(country: string, slug: string): Promise<Channel | null> {
   if (!supabase) {
     return localChannels.find((c) => c.country === country && c.slug === slug) ?? null;
   }
 
-  const { data, error } = await supabase
+  const withLive = await supabase
+    .from('channels')
+    .select('country,slug,name,genre,lang,yt,is_live')
+    .eq('country', country)
+    .eq('slug', slug)
+    .maybeSingle();
+
+  if (!withLive.error) {
+    return withLive.data ? toChannel(withLive.data as ChannelRow) : null;
+  }
+
+  const legacy = await supabase
     .from('channels')
     .select('country,slug,name,genre,lang,yt')
     .eq('country', country)
     .eq('slug', slug)
     .maybeSingle();
 
-  if (error) {
-    console.warn('[channels] supabase fetch failed, using local data:', error.message);
+  if (legacy.error) {
+    console.warn('[channels] supabase fetch failed, using local data:', legacy.error.message);
     return localChannels.find((c) => c.country === country && c.slug === slug) ?? null;
   }
 
-  return data ? toChannel(data as ChannelRow) : null;
+  return legacy.data ? toChannel(legacy.data as ChannelRow) : null;
 }

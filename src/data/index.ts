@@ -10,6 +10,8 @@ export type Channel = {
   lang: string;
   /** YouTube video id captured when the data was scraped (live ids can rotate). */
   yt: string;
+  /** Cached live flag from DB when present; list views re-check YouTube. */
+  isLive?: boolean;
 };
 export type MapCountry = { slug: string; name: string; d: string; cx: number; cy: number };
 

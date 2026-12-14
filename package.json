@@ -46,7 +46,8 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "update-channels": "python3 scripts/update-channels.py",
-    "seed-channels": "node scripts/seed-channels.mjs"
+    "seed-channels": "node scripts/seed-channels.mjs",
+    "refresh-live": "node scripts/refresh-live.mjs"
   },
   "private": true
 }
